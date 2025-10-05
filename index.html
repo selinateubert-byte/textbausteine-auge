@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Textbausteine</title>
+<style>
+  :root { --bg:#0b0c0f; --fg:#e8e8ea; --muted:#9aa0a6; --card:#151821; --accent:#4f8cff; --red:#ff5c77; --border:#232736; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; background:var(--bg); color:var(--fg); }
+  header { position: sticky; top:0; z-index: 10; background: linear-gradient(180deg, rgba(11,12,15,.98), rgba(11,12,15,.7) 70%, rgba(11,12,15,0)); backdrop-filter: blur(6px); border-bottom:1px solid var(--border); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .controls { display:flex; flex-wrap: wrap; gap:10px; align-items:center; }
+  input[type="search"], input[type="password"]{ flex:1; min-width: 220px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#0e1118; color:var(--fg); }
+  .btn { border:1px solid var(--border); background:#0e1118; color:var(--fg); padding:10px 12px; border-radius:10px; cursor:pointer; }
+  .btn.primary { background: var(--accent); color:white; border:none; }
+  .btn.ghost { background: transparent; }
+  .card { background: var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-top:10px; }
+  textarea { width:100%; min-height:120px; resize:vertical; border-radius:10px; border:1px solid var(--border); background:#0e1118; color:var(--fg); padding:10px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #0e1118; border:1px solid var(--border); padding:10px 14px; border-radius:10px; opacity:0; transition: opacity .18s ease; }
+  .toast.show { opacity:1; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--border); padding:6px 10px; border-radius:999px; cursor:pointer; color:var(--muted); }
+  .chip.active { border-color: var(--accent); color:#cfe0ff; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:#cfd3dc; }
+  .overlay { position: fixed; inset: 0; display:flex; align-items:center; justify-content:center; background: rgba(5,6,10,0.6); backdrop-filter: blur(6px); z-index: 9999; }
+  .login { width: 360px; max-width: 92vw; background: var(--card); border:1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .login h2 { margin: 0 0 10px; font-size: 18px; }
+  .login p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  .error { color: var(--red); font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<!-- Login Overlay -->
+<div id="authOverlay" class="overlay">
+  <div class="login">
+    <h2>🔒 Anmeldung</h2>
+    <p>Bitte Passwort eingeben, um fortzufahren.</p>
+    <input id="pw" type="password" autocomplete="current-password">
+    <div id="err" class="error"></div>
+    <button id="loginBtn" class="btn primary">Anmelden</button>
+  </div>
+</div>
+
+<header>
+  <div class="wrap">
+    <h1>🧩 Textbausteine</h1>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Suchen (Titel, Tags, Inhalt)…  ⌘/Ctrl+K">
+      <button class="btn primary" id="newBtn">+ Neuer Baustein</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="exportBtn">Export</button>
+      <button class="btn" id="importBtn">Import</button>
+      <button class="btn ghost" id="logoutBtn">Abmelden</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="formSection" class="card" style="display:none; margin-top:12px;">
+    <div class="row" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="f_title" class="btn" style="flex:1" placeholder="Titel">
+      <input id="f_tags" class="btn" style="flex:1" placeholder="Tags (Komma-getrennt)">
+    </div>
+    <textarea id="f_text" placeholder="Text"></textarea>
+    <div class="row" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn primary" id="saveBtn">Speichern</button>
+      <button class="btn" id="cancelBtn">Abbrechen</button>
+      <button class="btn" id="deleteBtn" style="border-color:#ff5c77;color:#ff5c77">Löschen</button>
+    </div>
+  </section>
+
+  <div id="chips" class="chips" style="margin-top:10px;"></div>
+  <div id="list"></div>
+</main>
+
+<div class="toast" id="toast">Kopiert.</div>
+
+<script>
+// Passwortschutz
+const CORRECT_PASSWORD = "MiLo!1803?";
+const overlay = document.getElementById("authOverlay");
+const pw = document.getElementById("pw");
+const err = document.getElementById("err");
+document.getElementById("loginBtn").addEventListener("click", () => {
+  if (pw.value === CORRECT_PASSWORD) overlay.style.display = "none";
+  else err.textContent = "Falsches Passwort.";
+});
+document.getElementById("logoutBtn").addEventListener("click", ()=>{
+  overlay.style.display = "flex";
+  pw.value="";
+});
+</script>
+
+<script>
+(() => {
+  const DEFAULT_SNIPPETS = [
+    { id: crypto(), title: "Begrüßung Patient", tags:["medizin","anamnese"], text: "Guten Tag, mein Name ist … Ich stelle Ihnen ein paar Fragen und untersuche Sie anschließend. Einverstanden?" },
+    { id: crypto(), title: "Rückmeldung Befund neutral", tags:["medizin","standard"], text: "Ihr Befund ist aktuell unauffällig. Wir beobachten und melden uns bei Änderungen." },
+    { id: crypto(), title: "Terminverschiebung", tags:["orga"], text: "Können wir den Termin auf nächste Woche verschieben? Bitte nennen Sie mir 2–3 passende Zeitfenster." }
+  ];
+  const STORAGE_KEY = "snippets.v1";
+  let state = { snippets: loadSnippets(), filter: { q: "", tag: null }, editId: null };
+  const list = document.getElementById("list");
+  const chips = document.getElementById("chips");
+  const q = document.getElementById("q");
+  const toast = document.getElementById("toast");
+  const formSection = document.getElementById("formSection");
+  const f_title = document.getElementById("f_title");
+  const f_tags = document.getElementById("f_tags");
+  const f_text = document.getElementById("f_text");
+  const saveBtn = document.getElementById("saveBtn");
+  const cancelBtn = document.getElementById("cancelBtn");
+  const deleteBtn = document.getElementById("deleteBtn");
+  const newBtn = document.getElementById("newBtn");
+  const exportBtn = document.getElementById("exportBtn");
+  const importBtn = document.getElementById("importBtn");
+  function loadSnippets(){
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return DEFAULT_SNIPPETS; const parsed = JSON.parse(raw); return Array.isArray(parsed)?parsed:DEFAULT_SNIPPETS; } catch { return DEFAULT_SNIPPETS; }
+  }
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state.snippets)); }
+  function crypto(){ return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  function el(tag, attrs={}, ...children){
+    const n = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v])=>{ if (k==="class") n.className=v; else if (k==="html") n.innerHTML=v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k,v); });
+    children.forEach(c => n.append(c)); return n;
+  }
+  function showToast(msg="Kopiert.") { toast.textContent = msg; toast.classList.add("show"); setTimeout(()=>toast.classList.remove("show"),1100); }
+  function normalize(str){ return (str||"").toLowerCase().normalize("NFKD"); }
+  function getAllTags(){ const set=new Set(); state.snippets.forEach(s=>(s.tags||[]).forEach(t=>set.add(t))); return Array.from(set).sort(); }
+  function renderChips(){
+    chips.innerHTML=""; const all=el("span",{class:"chip"+(state.filter.tag===null?" active":""), onclick:()=>{state.filter.tag=null; render();}},"Alle"); chips.append(all);
+    getAllTags().forEach(tag=>{ const c=el("span",{class:"chip"+(state.filter.tag===tag?" active":""), onclick:()=>{state.filter.tag=tag; render();}},`#${tag}`); chips.append(c); });
+  }
+  function renderList(){
+    list.innerHTML=""; const query=normalize(state.filter.q); const tag=state.filter.tag;
+    const filtered=state.snippets.filter(s=>{ const hay=[s.title,(s.tags||[]).join(" "),s.text].map(normalize).join(" "); const matchQ=!query||hay.includes(query); const matchTag=tag===null||(s.tags||[]).includes(tag); return matchQ && matchTag; });
+    if (filtered.length===0){ list.append(el("div",{class:"card"},"Keine Treffer.")); return; }
+    filtered.forEach(s=>{
+      const card=el("div",{class:"card"});
+      card.append(
+        el("h3",{}, s.title),
+        el("div",{class:"chips"}, ...(s.tags||[]).map(t=>el("span",{class:"chip"}, `#${t}`))),
+        el("textarea",{readonly:true}, s.text),
+        el("div",{class:"controls"},
+          el("button",{class:"btn primary", onclick:()=>copySnippet(s)},"Kopieren"),
+          el("button",{class:"btn", onclick:()=>openEditor(s.id)},"Bearbeiten")
+        )
+      );
+      list.append(card);
+    });
+  }
+  function render(){ renderChips(); renderList(); }
+  async function copySnippet(s){ try{ await navigator.clipboard.writeText(s.text||""); showToast("In Zwischenablage."); } catch{ showToast("Kopieren fehlgeschlagen."); } }
+  function openEditor(id=null){
+    state.editId=id;
+    const s=state.snippets.find(x=>x.id===id)||{title:"",tags:[],text:""};
+    f_title.value=s.title||""; f_tags.value=(s.tags||[]).join(", "); f_text.value=s.text||"";
+    formSection.style.display="block"; deleteBtn.style.display=id?"inline-block":"none"; window.scrollTo({top:0,behavior:"smooth"});
+  }
+  function closeEditor(){ state.editId=null; formSection.style.display="none"; f_title.value=f_tags.value=f_text.value=""; }
+  saveBtn.addEventListener("click", ()=>{
+    const title=f_title.value.trim(); const tags=f_tags.value.split(",").map(t=>t.trim()).filter(Boolean); const text=f_text.value;
+    if(!title){ showToast("Titel fehlt."); return; }
+    if(!text){ showToast("Text fehlt."); return; }
+    if(state.editId){
+      const i=state.snippets.findIndex(x=>x.id===state.editId);
+      if(i>-1) state.snippets[i]={...state.snippets[i], title, tags, text};
+    } else { state.snippets.unshift({id:crypto(), title, tags, text}); }
+    save(); closeEditor(); render(); showToast("Gespeichert.");
+  });
+  cancelBtn.addEventListener("click", closeEditor);
+  deleteBtn.addEventListener("click", ()=>{
+    if(!state.editId) return;
+    const i=state.snippets.findIndex(x=>x.id===state.editId);
+    if(i>-1) state.snippets.splice(i,1);
+    save(); closeEditor(); render(); showToast("Gelöscht.");
+  });
+  newBtn.addEventListener("click", ()=>openEditor(null));
+  exportBtn.addEventListener("click", ()=>{
+    const data=JSON.stringify(state.snippets,null,2);
+    const blob=new Blob([data],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download="textbausteine.json"; a.click();
+    URL.revokeObjectURL(url);
+  });
+  importBtn.addEventListener("click", ()=>{
+    const inp=document.createElement("input"); inp.type="file"; inp.accept="application/json";
+    inp.onchange=()=>{
+      const file=inp.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try{
+          const arr=JSON.parse(reader.result);
+          if(!Array.isArray(arr)) throw new Error("Ungültiges Format");
+          state.snippets=arr.map(x=>({
+            id: x.id || crypto(),
+            title: String(x.title||"").slice(0,200),
+            tags: Array.isArray(x.tags) ? x.tags.map(t=>String(t)) : [],
+            text: String(x.text||"")
+          }));
+          save(); render(); showToast("Importiert.");
+        } catch(e){ showToast("Import fehlgeschlagen."); }
+      };
+      reader.readAsText(file);
+    };
+    inp.click();
+  });
+  q.addEventListener("input", renderList);
+  window.addEventListener("keydown", (e)=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); q.focus(); q.select(); } });
+  render();
+})();
+</script>
+</body>
+</html>
